@@ -1,86 +1,93 @@
 # MediaConvert
 
-音视频**封装格式转换**工具：换容器、按需转码、音视频编码可分别指定，输出通用性优先。
+把视频、音频换成另一种格式的小工具。一个 exe，双击就能用，不用装 Python，也不用装 FFmpeg。
 
-交付形态是一个**单文件 EXE**（内嵌 FFmpeg），拷到任意 Windows 机器双击即用，无需安装 Python 或 FFmpeg。
+## 下载
 
----
+到 [Releases](https://github.com/Stars-Twinkle/MediaConvert/releases/latest) 下载 `MediaConvert.exe`，双击打开即可。
 
-## 特性
+系统要求：Windows 10 / 11，64 位。首次启动会解压内置的 FFmpeg，大概几秒，之后就快了。
 
-- **容器互转**：MP4 / MKV / WebM / MOV / AVI / FLV / TS / OGV / WMV / 3GP / MXF / MPG / VOB，以及 WAV / MP3 / FLAC / M4A / OGG / Opus / AAC / WMA / AIFF / AMR。
-- **能复制就复制**：编码兼容时直接 stream copy，不重编码、不掉画质，几秒完成。
-- **需要时自动转码**：目标容器装不下源编码时，自动转成该容器的通用编码。
-- **音视频解耦**：视频编码与音频编码可以分别指定；支持分离导出音频、用外部音频替换原音轨。
-- **兼容性把关**：默认"最大兼容"策略，保证产物能被各类播放器、手机、浏览器、剪辑软件打开。
-- **自动转换**：监视一个文件夹，新文件进入后按配置自动转换并输出到目标文件夹。
-- **系统托盘**：关闭窗口默认最小化到托盘，托盘菜单可恢复窗口或退出。
-- **原生通知**：自动转换开始、完成、失败时推送 Windows 11 通知中心样式的 Toast。
-- **双形态**：无参数启动图形界面，带参数走命令行，同一份 EXE。
+## 它能帮你做什么
 
-## 直接使用
+**换个封装格式**
+mp4、mkv、mov、avi、webm、flv、ts、wmv、3gp 之间随便换，音频同理：mp3、flac、wav、m4a、ogg、opus、aac、wma……
 
-| 方式 | 操作 |
+**只换壳，不重编码**
+如果目标格式本来就装得下原来的音视频编码，程序会直接把数据搬过去，几秒钟搞定，画质一点不掉。
+
+**装不下时自动转码**
+比如 mp4 想变成 webm，原来的 H.264 放不进去，程序会自动转成 VP9 视频 + Opus 音频，不用你操心参数。
+
+**音视频分开处理**
+- 视频和音频可以各选各的编码
+- 可以只导出音频，视频留在原文件里
+- 也可以用另一个音频文件替换原视频的声音
+
+**无损转换**
+flac、alac、wav 之间互转是真正无损的，16-bit 和 24-bit 都能原样保留，解码出来和源文件一个比特不差。
+
+**自动转换**
+指定一个文件夹，丢进去的新文件会被自动转换好，适合批量整理素材。
+
+**后台常驻**
+关掉窗口程序不会退出，缩在托盘里继续工作。转换开始和完成会弹 Windows 通知，点通知能直接回到窗口。
+
+## 三步上手
+
+1. 双击 `MediaConvert.exe`
+2. 点「添加文件」，选你要转换的文件
+3. 选好目标格式，点「开始转换」
+
+界面一共三个页签：**转换**（手动转文件）、**自动转换**（盯文件夹）、**设置**（默认格式、码率、主题等）。
+
+## 几个常见场景
+
+| 你想做的事 | 怎么选 |
 |---|---|
-| 图形界面 | 双击 `MediaConvert.exe` |
-| 命令行 | `MediaConvert.exe <子命令> ...` |
-
-图形界面有三个标签页：
-
-- **转换**：添加文件 → 选目标容器 → 选视频/音频编码（默认"自动"）→ 开始转换。
-- **自动转换**：设置监视文件夹、输出文件夹、目标容器与扫描间隔，点"启动监视"。
-- **设置**：默认容器、兼容策略、CRF、音频码率、关闭行为、系统通知、主题、FFmpeg 路径。
+| 手机拍的视频发微信打不开 | 目标格式 mp4，兼容策略保持默认 |
+| mkv 电影想在电视上播 | 转 mp4，或者保持 mkv 直接复制 |
+| 无损音乐换个格式收藏 | flac → alac / wav，保持无损 |
+| 从视频里提取音频做铃声 | 用「音频」功能导出 mp3 |
+| 剪辑软件不认这个文件 | 转 mov，音频选 PCM |
 
 ## 自动转换
 
-配置监视文件夹、**起始格式**、**目标格式**后，程序按设定间隔扫描该目录：
+在「自动转换」页设置好监视文件夹、起始格式、目标格式，点「启动监视」。
 
-1. 只处理起始格式匹配的文件（选 `auto` 表示全部支持的格式），其他格式直接忽略；
-2. 等文件大小连续两次扫描不变（确认写入完成）后开始转换；
-3. 转换到输出文件夹，文件名不变、扩展名换成目标格式；
-4. 输出同名文件默认自动加序号 `(2)`，可改为覆盖；
-5. **起始目录与目标目录相同时进入替换模式**：转换结果覆盖同名输出并删除原文件，目录里最终只留转换后的文件；
-6. 可选"转换完成后删除源文件"（替换模式下自动生效）。
+- **只转你指定的格式**：起始格式选 `mp4`，那丢进去的 flac、avi 都不会动
+- **起始格式选 auto**：所有支持的格式都会处理
+- **不用管文件是否写完**：程序会等文件大小稳定后才开始转
+- **输出到另一个文件夹**：同名文件会自动加 `(2)` 序号，不会覆盖
+- **输出到同一个文件夹**：转换完直接替换原文件，目录里只留转换后的版本
 
-例如起始格式选 `mp4`、目标格式选 `mkv`，丢进监视目录的 mp4 会自动转成 mkv，而同目录的 flac、avi 不会被动。把输出目录设成同一个目录，则是原位替换：`clip.mp4` 转换完成后变成 `clip.mkv`，原 mp4 不再保留。
+勾选「启动程序时自动开始」，以后打开程序就自动盯着文件夹。
 
-通知按「批次」合并，每轮扫描到的新文件算一批，不会逐个刷屏：
+通知是按批次发的，不会刷屏：发现新文件一条，整批转完一条，有失败再加一条。
 
-- 发现新文件：1 条（本批数量与文件名）
-- 转换完成：1 条（成功/失败统计）
-- 本批有失败时：额外 1 条失败提示（详情见日志）
-- 启动监视：1 条
-- 手动批量转换完成：1 条
+## 托盘和通知
 
-勾选"启动程序时自动开始"即可开机常驻。
-
-## 托盘与通知
-
-- 点击窗口右上角关闭按钮，默认**最小化到托盘**（可在设置里改成直接退出）。
-- 托盘图标：左键单击恢复窗口，右键菜单可显示主窗口、开始/停止自动转换、退出。
-- 通知使用 Windows 11 原生 Toast，显示为 **MediaConvert**。程序首次运行会在当前用户注册表写入
-  `HKCU\Software\Classes\AppUserModelId\MediaConvert`（仅用于让通知显示正确的应用名与图标，不写系统目录、不需要管理员权限）。
-- **点击通知会唤起主窗口**：程序注册了 `mediaconvert://` 协议，点击时由系统调用它；若程序未运行则直接启动。
-- 程序为单实例：重复双击 exe 或再次点击通知，只会唤起已有窗口，不会开出第二个进程。
-- **退出时自动卸载**：正常退出（托盘菜单「退出」或执行 `MediaConvert.exe --quit`）会删除上述注册表项与协议，不在系统里留下痕迹。
-- 通知可在设置里关闭。
+- 点窗口右上角的 ×，程序默认缩到托盘，不会退出
+- 托盘图标：左键单击回到窗口，右键可以退出
+- 想彻底退出用托盘右键菜单的「退出」，也可以在设置里把关闭行为改成「直接退出」
+- 通知是 Windows 原生样式，显示为 MediaConvert；点通知会回到主窗口
+- 程序只会开一个窗口，重复双击也只是把已有窗口叫出来
+- 设置和状态都存在 exe 旁边，换台电脑拷走 exe 就行；退出时不会在系统里留下注册表项
 
 ## 支持的格式
 
-"通用组合"即该容器下兼容性最好的编码，也是"最大兼容"策略的转码目标。
-
-| 容器 | 扩展名 | 通用视频编码 | 通用音频编码 |
+| 格式 | 扩展名 | 视频 | 音频 |
 |---|---|---|---|
 | MP4 | .mp4 .m4v .f4v | H.264 | AAC |
 | MKV | .mkv | H.264 | AAC |
-| M4A | .m4a | —（纯音频） | AAC |
+| M4A | .m4a | — | AAC |
 | WebM | .webm | VP9 | Opus |
 | MOV | .mov .qt | H.264 | AAC |
-| AVI | .avi | MPEG-4 Part 2 | MP3 |
+| AVI | .avi | MPEG-4 | MP3 |
 | FLV | .flv | H.264 | AAC |
 | TS | .ts .m2ts .mts | H.264 | AAC |
 | OGV | .ogv | Theora | Vorbis |
-| WMV | .wmv .asf | WMV2 | WMAv2 |
+| WMV | .wmv .asf | WMV2 | WMA |
 | 3GP | .3gp .3g2 | H.264 | AAC |
 | MXF | .mxf | MPEG-2 | PCM |
 | MPG | .mpg .mpeg | MPEG-2 | MP2 |
@@ -90,116 +97,50 @@
 | FLAC | .flac | — | FLAC |
 | OGG | .ogg .oga | — | Vorbis |
 | Opus | .opus | — | Opus |
-| AAC | .aac | — | AAC（ADTS） |
-| WMA | .wma | — | WMAv2 |
+| AAC | .aac | — | AAC |
+| WMA | .wma | — | WMA |
 | AIFF | .aiff .aif | — | PCM |
-| AMR | .amr | — | AMR-NB |
+| AMR | .amr | — | AMR |
 
-只读格式（可作输入，不能作输出）：RM/RMVB、APE、DSD（.dsf/.dff）。
+表格里是每种格式最通用的编码组合，实际能装的更多（比如 MKV 还能装 HEVC、AV1、FLAC、DTS、ProRes）。想要的话可以在设置里把兼容策略改成「优先复制原编码」。
 
-每个容器可容纳的编码远不止"通用组合"，例如 MKV 还能装 HEVC、AV1、FLAC、DTS、ProRes 等；用 `--compat native` 或显式 `--vcodec/--acodec` 即可保留。
+RMVB、APE、DSD 这些只能作为输入，不能转成它们。
 
-## 命令行
+## 一些细节
+
+- **码率默认不变**：能复制就复制；必须转码时沿用源文件的码率，输出体积和源差不多。音频也可以指定固定码率（96k 到 320k）
+- **字幕**：MKV 会保留原字幕；转 MP4 时文本字幕会转成 MP4 支持的格式；目标格式不支持字幕时会提示并跳过
+- **第一次启动慢一点**：要把内置的 FFmpeg 解压到临时目录，几秒钟，之后正常
+
+## 命令行（进阶）
+
+图形界面之外，也可以直接用命令行，适合批处理或脚本：
 
 ```powershell
-# 查看媒体信息
-MediaConvert.exe probe input.mkv
-
-# 转封装（编码兼容时自动 copy）
-MediaConvert.exe convert input.mp4 -o output.mkv
-
-# 指定编码（音频可以单独选）
+MediaConvert.exe probe input.mkv                          # 看文件信息
+MediaConvert.exe convert input.mp4 -o output.mkv          # 转格式
 MediaConvert.exe convert input.mp4 -o output.mp4 --vcodec hevc --acodec ac3
-
-# 视频 MP4 + 独立音频 FLAC（两者容器/编码完全不同）
 MediaConvert.exe convert input.mp4 -o video.mp4 --split-audio audio.flac
-
-# 用另一个音频替换原音轨
 MediaConvert.exe convert input.mp4 -o output.mp4 --audio-from music.flac
-
-# 只保留原编码，不为了兼容性转码
-MediaConvert.exe convert input.mp4 -o output.mkv --compat native
-
-# 提取音频
-MediaConvert.exe audio input.mp4 -o out.flac
-MediaConvert.exe audio input.mp4 -o out.mp3 --bitrate 320k
-
-# 批量：目录里所有文件转 MKV
+MediaConvert.exe audio input.mp4 -o out.flac              # 只提取音频
 MediaConvert.exe batch D:\videos --to mkv --outdir D:\converted --recursive
-
-# 查看支持的格式
-MediaConvert.exe list
-
-# 只预览计划，不执行
-MediaConvert.exe convert input.mp4 -o out.mkv --dry-run
+MediaConvert.exe list                                     # 查看支持的格式
+MediaConvert.exe --quit                                   # 关闭正在运行的程序
 ```
 
-### 兼容策略
+更细的选项（`--compat`、`--crf`、`--pcm`、`--sample-rate` 等）可以用 `MediaConvert.exe convert -h` 查看。
 
-| 策略 | 行为 | 适用 |
-|---|---|---|
-| `universal`（默认） | 源编码是该容器的通用编码才 copy，否则转码 | 发给别人、跨平台播放、剪辑导入 |
-| `native` | 容器支持源编码就 copy | 自己存档，追求速度与无损 |
-| `reencode` | 全部重新编码 | 统一编码、压缩体积 |
+## 从源码构建
 
-### 码率
-
-默认**沿用源码率**：能 copy 时直接复制、码率完全不变；必须转码时视频用源码率（`-b:v`），音频用源码率（`-b:a`），输出体积与源接近。
-
-音频码率在设置页「音频码率」里选：`自动（跟随源码率，默认）` 或固定 `96k / 128k / 192k / 256k / 320k`；命令行用 `--abitrate`。
-
-视频想按质量重新计算，加 `--no-keep-bitrate`，此时走 CRF（默认 20）。
+需要 Python 3.10+ 和 FFmpeg。
 
 ```powershell
-MediaConvert.exe convert a.mp4 -o b.webm                    # 视频音频都跟随源码率
-MediaConvert.exe convert a.mp4 -o b.webm --abitrate 320k    # 音频固定 320k
-MediaConvert.exe convert a.mp4 -o b.webm --no-keep-bitrate  # 视频按 CRF 重算
+python -m media_convert            # 直接运行
+powershell -ExecutionPolicy Bypass -File .\build.ps1   # 打包成单文件 exe
 ```
 
-### 音视频"不一样"的三种用法
+打包需要本机有 FFmpeg（默认从 `.tools\ffmpeg\bin\ffmpeg.exe` 读取，可用 `-Ffmpeg` 指定路径）。
 
-1. **同一文件内分别指定**：`--vcodec hevc --acodec flac`，MKV 里装 HEVC 视频 + FLAC 音频。
-2. **分离输出**：`--split-audio out.flac` 得到 `output.mp4` 与 `out.flac` 两个文件，容器各自独立。
-3. **外部音频替换**：`--audio-from music.flac` 把原音轨换成指定文件。
+## 许可
 
-### WAV 与无损音频
-
-- WAV 默认输出 16-bit PCM（`pcm_s16le`），兼容性最好。
-- 源本身是 PCM 时自动保留原位深：24-bit WAV 转出来仍是 24-bit，不会降质。
-- 需要指定时：
-
-```powershell
-MediaConvert.exe convert in.flac -o out.wav --pcm s24le --sample-rate 44100 --channels 2
-```
-
-`--pcm` 可选 `s16le` / `s24le` / `s32le` / `f32le`；`--sample-rate`、`--channels` 对任意音频输出生效（AMR 固定 8kHz 单声道除外）。
-
-## 从源码运行
-
-```powershell
-python -m media_convert            # 启动 GUI
-python -m media_convert probe x.mp4  # 命令行
-```
-
-需要 Python 3.10+ 与 FFmpeg（放 PATH、或设置 `MEDIA_CONVERT_FFMPEG`、或用 `--ffmpeg` 指定）。
-若环境里同时有 `ffprobe`，探测会更精确；没有 `ffprobe` 时程序解析 `ffmpeg -i` 的输出，功能不受影响。
-
-配置文件 `settings.json` 优先存放在程序所在目录（便携模式），不可写时回退到 `%APPDATA%`。
-
-## 打包
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\build.ps1
-```
-
-产物：`dist\MediaConvert.exe`（单文件，内嵌 FFmpeg，带应用图标）。
-
-- 图标素材：`tools\make_icon.ps1` 生成 PNG，`tools\make_ico.py` 组装 `assets\app.ico`。
-- 首次启动会把内嵌的 FFmpeg 解压到临时目录，比后续启动稍慢。
-- 修改源码后重新执行一次 `build.ps1` 即可。
-
-## 说明
-
-- FFmpeg 使用 GPL 构建（含 libx264、libx265、libvpx、libopus 等编码器）。分发本程序需遵守 GPL 条款。
-- 默认 CRF 20（H.264/H.265，越小越清晰）、音频 192 kbps；可在设置页或命令行调整。
-- 字幕：MKV 保留原字幕；转 MP4 时文本字幕转为 `mov_text`；不支持字幕的容器会丢弃并提示。
+本项目使用 GPL-3.0。内置的 FFmpeg 是 GPL 构建（含 libx264、libx265 等编码器），分发时需遵守 GPL 条款。
