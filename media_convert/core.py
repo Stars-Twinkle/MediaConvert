@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 APP_NAME = "MediaConvert"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 
 # 无控制台打包（windowed）时，子进程默认会弹黑窗，统一禁止
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if os.name == "nt" else 0
