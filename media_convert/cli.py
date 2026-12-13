@@ -167,7 +167,7 @@ def cmd_audio(args) -> int:
     _print(f"提取音频：{info.path} → {out}（{core.CODEC_LABELS.get(codec, codec)}）")
     try:
         extract_audio(str(info.path), str(out), tools, codec,
-                      args.bitrate or "192k", args.track,
+                      args.bitrate or "192k", args.track, container=args.container,
                       on_progress=lambda p, s: (
                           sys.stdout.write(f"\r进度 {p:6.2f}%  {s}"),
                           sys.stdout.flush()) if p >= 0 else None)

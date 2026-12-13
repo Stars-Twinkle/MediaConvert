@@ -833,6 +833,8 @@ class App:
             self._start_watch()
 
     def _start_watch(self) -> None:
+        if self.watcher and self.watcher.is_alive():
+            return
         if not self.tools:
             messagebox.showerror("缺少 FFmpeg",
                                  "未找到 FFmpeg，请在“设置”页指定路径。", parent=self.root)
@@ -876,11 +878,14 @@ class App:
         watcher = self.watcher
         if watcher:
             watcher.stop()
-            if watcher.is_alive():
-                watcher.join(timeout=2.0)
+            if watcher.is_alive() and not self.closing:
+                self.watch_btn.configure(state="disabled")
+                self.watch_state_var.set("正在停止，等待当前文件完成")
+                self.root.after(200, self._stop_watch)
+                return
             self.watcher = None
         if hasattr(self, "watch_btn"):
-            self.watch_btn.configure(text="启动监视")
+            self.watch_btn.configure(text="启动监视", state="normal")
             self.watch_state_var.set("未运行")
 
     def _autostart_watch(self) -> None:
