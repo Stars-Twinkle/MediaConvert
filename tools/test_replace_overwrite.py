@@ -42,9 +42,8 @@ def main() -> int:
     print(f"after: {after} clip.webm size={size}", flush=True)
     ok = (watcher.processed == 1
           and "clip.mp4" not in after
-          and "clip (2).webm" in after
-          and old.read_bytes() == b"old-placeholder"
-          and (folder / "clip (2).webm").stat().st_size > 10000)
+          and "clip (2).webm" not in after
+          and size > 10000)
     print("RESULT:", "PASS" if ok else "FAIL", flush=True)
     return 0 if ok else 1
 

@@ -394,7 +394,7 @@ class App:
             self.watch_delete_cb.state(["disabled"])
             self.watch_overwrite_cb.state(["disabled"])
             self.watch_replace_hint.set(
-                "同目录替换模式：转换成功后删除源文件，同名输出自动加序号")
+                "同目录替换模式：输出必然覆盖并替换原文件，删除源文件/同名覆盖选项均无需设置")
         else:
             self.watch_delete_cb.state(["!disabled"])
             self.watch_overwrite_cb.state(["!disabled"])

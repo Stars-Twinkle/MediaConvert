@@ -23,16 +23,16 @@ class WatcherSafety(unittest.TestCase):
     def copy(src, dst, *_):
         Path(dst).write_bytes(Path(src).read_bytes())
 
-    def test_collisions_and_reused_path(self):
-        for ext in ("avi", "mkv", "mp4"):
-            (self.root / ("take." + ext)).write_text(ext)
+    def test_replace_overwrites_and_reused_path(self):
+        (self.root / "take.avi").write_text("first")
+        (self.root / "take.mp4").write_text("old")
         with patch.object(core, "convert", self.copy):
             self.scan()
+            self.assertEqual((self.root / "take.mp4").read_text(), "first")
             (self.root / "take.avi").write_text("second")
             self.scan()
-        self.assertEqual((self.root / "take.mp4").read_text(), "mp4")
-        self.assertCountEqual([p.read_text() for p in self.root.iterdir()],
-                              ["avi", "mkv", "mp4", "second"])
+        self.assertEqual((self.root / "take.mp4").read_text(), "second")
+        self.assertFalse((self.root / "take.avi").exists())
 
     def test_failure_preserves_source_then_retries(self):
         src = self.root / "clip.avi"

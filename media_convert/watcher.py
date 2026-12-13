@@ -200,8 +200,9 @@ class FolderWatcher(threading.Thread):
 
     def _process_one(self, path: Path, stamp: tuple[int, int]) -> bool:
         dst = self.output_dir / (path.stem + self._ext)
-        overwrite = self.overwrite and not self.replace_in_place
-        if not overwrite:
+        # 同目录替换或勾选覆盖时覆盖已有文件，其余情况自动加序号
+        can_overwrite = self.overwrite or self.replace_in_place
+        if dst.exists() and not can_overwrite:
             dst = self._unique_path(dst)
         self._emit("start", f"{path.name} → {dst.name}")
         try:
@@ -214,7 +215,7 @@ class FolderWatcher(threading.Thread):
                 size = staged.stat().st_size
                 if not size or not self._unchanged(path, stamp):
                     raise OSError("输出为空或输入已变化，保留源文件")
-                if overwrite:
+                if can_overwrite:
                     staged.replace(dst)
                 elif os.name == "nt":
                     staged.rename(dst)  # Windows 目标已存在时拒绝覆盖
