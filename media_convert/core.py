@@ -1315,11 +1315,13 @@ def convert(src: str, dst: str, tools: Tools, options: ConvertOptions | None = N
 def extract_audio(src: str, dst: str, tools: Tools, codec: str = "auto",
                   bitrate: str = "auto", track: int = 0,
                   on_progress: Callable[[float, str], None] | None = None,
-                  on_log: Callable[[str], None] | None = None) -> Plan:
-    """把音频单独导出为独立文件（容器由目标扩展名决定）。"""
+                  on_log: Callable[[str], None] | None = None, *,
+                  container: str | None = None) -> Plan:
+    """单独导出音频，未指定容器时按目标扩展名推断。"""
     opts = ConvertOptions(acodec=codec, abitrate=bitrate,
                           audio_tracks=str(track), video_tracks="first")
-    return convert(src, dst, tools, opts, on_progress=on_progress, on_log=on_log)
+    return convert(src, dst, tools, opts, container=container,
+                   on_progress=on_progress, on_log=on_log)
 
 
 # ---------------------------------------------------------------------------

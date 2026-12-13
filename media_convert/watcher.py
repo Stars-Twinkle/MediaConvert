@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -37,9 +40,10 @@ class FolderWatcher(threading.Thread):
 
         self.processed = 0
         self.failed = 0
-        self._stop = threading.Event()
+        self._stop_event = threading.Event()
         self._seen: dict[str, tuple[int, int]] = {}
-        self._done: set[str] = set()
+        self._done: dict[str, tuple[int, int]] = {}
+        self._retries: dict[str, tuple[int, float]] = {}
         self._ext = core.CONTAINERS[container]["exts"][0]
         self.replace_in_place = False
         try:
@@ -49,11 +53,12 @@ class FolderWatcher(threading.Thread):
 
     # ------------------------------------------------------------------
     def stop(self) -> None:
-        self._stop.set()
+        self._stop_event.set()
 
     def reset(self) -> None:
         self._seen.clear()
         self._done.clear()
+        self._retries.clear()
 
     # ------------------------------------------------------------------
     def _emit(self, kind: str, text: str) -> None:
@@ -89,17 +94,20 @@ class FolderWatcher(threading.Thread):
             self._emit("error", f"无法创建输出目录：{exc}")
             return
 
-        while not self._stop.is_set():
+        while not self._stop_event.is_set():
             try:
                 self._scan_once()
             except Exception as exc:  # noqa: BLE001 - 监视循环必须存活
                 self._emit("error", f"扫描出错：{exc}")
-            self._stop.wait(self.interval)
+            self._stop_event.wait(self.interval)
 
     def _scan_once(self) -> None:
         out_resolved = self.output_dir.resolve()
         ready: list[Path] = []
+        present = set()
         for path in sorted(self.input_dir.iterdir()):
+            if self._stop_event.is_set():
+                return
             if not path.is_file():
                 continue
             if path.suffix.lower() not in core.EXT_TO_CONTAINER:
@@ -111,8 +119,7 @@ class FolderWatcher(threading.Thread):
                 except ValueError:
                     continue
             key = str(path)
-            if key in self._done:
-                continue
+            present.add(key)
             try:
                 st = path.stat()
                 if self.replace_in_place:
@@ -127,8 +134,20 @@ class FolderWatcher(threading.Thread):
             stamp = (st.st_size, st.st_mtime_ns)
             previous = self._seen.get(key)
             self._seen[key] = stamp
-            if previous == stamp and st.st_size > 0:
+            if previous != stamp:
+                self._done.pop(key, None)
+                self._retries.pop(key, None)
+                continue
+            if self._done.get(key) == stamp:
+                continue
+            attempts, retry_at = self._retries.get(key, (0, 0))
+            if st.st_size > 0 and attempts < 4 and time.monotonic() >= retry_at:
                 ready.append(path)
+
+        for key in self._seen.keys() - present:
+            self._seen.pop(key)
+            self._done.pop(key, None)
+            self._retries.pop(key, None)
 
         if ready:
             self._process_batch(ready)
@@ -143,8 +162,6 @@ class FolderWatcher(threading.Thread):
 
     def _process_batch(self, paths: list[Path]) -> None:
         """一轮扫描到的新文件作为一批：开始一条通知、完成一条通知、失败一条通知。"""
-        for path in paths:
-            self._done.add(str(path))
         n = len(paths)
         summary = self._describe(paths)
         self._emit("start", f"发现 {n} 个新文件：{summary}")
@@ -153,9 +170,20 @@ class FolderWatcher(threading.Thread):
 
         ok = fail = 0
         for path in paths:
-            if self._process_one(path):
+            if self._stop_event.is_set():
+                break
+            key = str(path)
+            stamp = self._seen[key]
+            if self._process_one(path, stamp):
+                if path.exists():
+                    self._done[key] = stamp
+                else:
+                    self._seen.pop(key, None)
+                self._retries.pop(key, None)
                 ok += 1
             else:
+                attempts = self._retries.get(key, (0, 0))[0] + 1
+                self._retries[key] = (attempts, time.monotonic() + self.interval * 2 ** (attempts - 1))
                 fail += 1
 
         if ok:
@@ -165,26 +193,44 @@ class FolderWatcher(threading.Thread):
         if fail:
             self._notify("转换失败", f"{fail} 个文件转换失败，详见日志")
 
-    def _process_one(self, path: Path) -> bool:
+    @staticmethod
+    def _unchanged(path: Path, stamp: tuple[int, int]) -> bool:
+        st = path.stat()
+        return (st.st_size, st.st_mtime_ns) == stamp
+
+    def _process_one(self, path: Path, stamp: tuple[int, int]) -> bool:
         dst = self.output_dir / (path.stem + self._ext)
-        if dst.exists() and not self.overwrite and not self.replace_in_place:
+        overwrite = self.overwrite and not self.replace_in_place
+        if not overwrite:
             dst = self._unique_path(dst)
-        mode = "（替换原文件）" if self.replace_in_place else ""
-        self._emit("start", f"{path.name} → {dst.name}{mode}")
+        self._emit("start", f"{path.name} → {dst.name}")
         try:
-            core.convert(str(path), str(dst), self.tools, self.options, self.container)
+            if not self._unchanged(path, stamp):
+                raise OSError("文件已变化，等待下一次扫描")
+            # 临时文件与目标在同一个卷，转换失败不会截断已有文件。
+            with tempfile.TemporaryDirectory(dir=self.output_dir, prefix=".mc-") as tmp:
+                staged = Path(tmp) / ("output" + self._ext)
+                core.convert(str(path), str(staged), self.tools, self.options, self.container)
+                size = staged.stat().st_size
+                if not size or not self._unchanged(path, stamp):
+                    raise OSError("输出为空或输入已变化，保留源文件")
+                if overwrite:
+                    staged.replace(dst)
+                elif os.name == "nt":
+                    staged.rename(dst)  # Windows 目标已存在时拒绝覆盖
+                else:
+                    os.link(staged, dst)
         except Exception as exc:  # noqa: BLE001
             self.failed += 1
             self._emit("error", f"{path.name} 转换失败：{exc}")
             return False
 
-        size = dst.stat().st_size / 1048576 if dst.exists() else 0.0
         self.processed += 1
-        self._emit("done", f"{path.name} → {dst.name}（{size:.1f} MB）")
-
-        if (self.delete_source or self.replace_in_place) and dst.exists():
+        self._emit("done", f"{path.name} → {dst.name}（{size / 1048576:.1f} MB）")
+        if self.delete_source or self.replace_in_place:
             try:
-                path.unlink()
+                if dst.stat().st_size == size and self._unchanged(path, stamp):
+                    path.unlink()
             except OSError as exc:
                 self._emit("warn", f"无法删除源文件：{exc}")
         return True
